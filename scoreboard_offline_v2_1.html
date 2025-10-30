@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cerdas Cermat - Live Scoreboard (v2.1)</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #121a35;
+        --accent: #3b82f6;
+        --ok: #10b981;
+        --bad: #ef4444;
+        --bonus: #f59e0b;
+        --text: #e5e7eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, -apple-system, Segoe UI, Roboto, Helvetica,
+          Arial;
+      }
+      .wrap {
+        display: grid;
+        gap: 16px;
+        padding: 20px;
+        grid-template-columns: 1fr 340px;
+      }
+      .wrap.audience .grid {
+        display: grid; /* Ensure the teams grid is shown in audience mode */
+        gap: 16px;
+        grid-template-columns: repeat(3, 1fr); /* Grid layout for 3 teams */
+      }
+      .wrap.audience {
+        grid-template-columns: 1fr;
+      }
+      .wrap.audience .footer {
+        display: none;
+      }
+      .wrap.audience .controls {
+        display: none;
+      }
+      .wrap.audience .notice {
+        display: none;
+      }
+      .wrap.audience .score {
+        font-size: 96px;
+      }
+      .wrap.audience .dock.show {
+        display: flex;
+      }
+      .screen {
+        background: linear-gradient(180deg, #0d1738, #0b1020);
+        border-radius: 20px;
+        padding: 24px;
+        min-height: 70vh;
+        border: 1px solid #22305e;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      .title {
+        text-align: center;
+        font-size: 36px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        text-shadow: 0 4px 32px rgba(59, 130, 246, 0.4);
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(3, 1fr);
+        align-items: stretch;
+      }
+      .team {
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 20px;
+        border: 2px solid #22305e;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        position: relative;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25),
+          inset 0 0 40px rgba(59, 130, 246, 0.06);
+      }
+      .team h2 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 800;
+        text-align: center;
+      }
+      .score {
+        text-align: center;
+        font-size: 80px;
+        font-weight: 900;
+        line-height: 1;
+        padding: 16px 0;
+      }
+      .controls {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      button {
+        cursor: pointer;
+        border: none;
+        padding: 14px 18px;
+        font-size: 18px;
+        font-weight: 800;
+        border-radius: 14px;
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      .plus {
+        background: var(--ok);
+        color: #04140e;
+      }
+      .minus {
+        background: var(--bad);
+        color: #200a0a;
+      }
+      .bonus {
+        background: var(--bonus);
+        color: #1e1202;
+      }
+      .reset {
+        background: #93c5fd;
+        color: #0b1020;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        border-top: 1px solid #22305e;
+        padding-top: 12px;
+        margin-top: auto;
+      }
+      .notice {
+        opacity: 0.85;
+        font-size: 14px;
+      }
+      .ops {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .pane {
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 16px;
+        border: 1px solid #22305e;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        height: fit-content;
+      }
+      .pane h3 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .row label {
+        width: 80px;
+        opacity: 0.9;
+        font-size: 14px;
+      }
+      .row input[type="text"],
+      .row input[type="number"] {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #2a3769;
+        background: #0a1128;
+        color: var(--text);
+        outline: none;
+      }
+      .row input[type="text"] {
+        flex: 1;
+      }
+      .row input[type="number"] {
+        width: 90px;
+      }
+      .mini {
+        font-size: 12px;
+        opacity: 0.8;
+      }
+      .sep {
+        height: 1px;
+        background: #22305e;
+        margin: 6px 0;
+      }
+      @keyframes glow {
+        0% {
+          box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+        }
+        50% {
+          box-shadow: 0 0 30px rgba(255, 255, 255, 0.28),
+            0 0 60px rgba(59, 130, 246, 0.3);
+        }
+        100% {
+          box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+        }
+      }
+      .flash {
+        animation: glow 800ms ease-out 1;
+        border-color: #93c5fd !important;
+      }
+      .wrap.audience .pane {
+        display: none;
+      }
+      .empty {
+        opacity: 0.85;
+        text-align: center;
+        padding: 16px;
+        border: 1px dashed #2a3769;
+        border-radius: 12px;
+      }
+      .dock {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        display: none;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: rgba(18, 26, 53, 0.9);
+        border: 1px solid #22305e;
+        z-index: 9999;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      }
+      .dock button {
+        padding: 10px 12px;
+        font-size: 16px;
+        border-radius: 10px;
+      }
+
+      .dock.show {
+        display: flex;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap" id="wrap">
+  <main class="screen" aria-live="polite">
+    <div class="title" id="title">CERDAS CERMAT – LIVE SCOREBOARD</div>
+    <!-- Grid Tim -->
+    <section class="grid" id="teams"></section>
+
+    <!-- Tampilan kosong jika tidak ada tim -->
+    <div id="emptyState" class="empty" style="display: none">
+      Tidak ada tim yang tampil.
+      <button class="reset" onclick="restoreDefaults()">
+        Pulihkan 3 Tim Default
+      </button>
+    </div>
+
+    <!-- Footer (Control Panel) -->
+    <div class="footer">
+      <div class="ops">
+        <button class="reset" onclick="resetAll()">Reset Semua</button>
+        <button id="toggleAudience" class="reset">Mode Penonton</button>
+        <button class="reset" onclick="toggleFullscreen()">
+          Fullscreen
+        </button>
+        <div class="row">
+          <button id="toggleHotkeys" class="reset">Aktifkan Hotkeys</button>
+        </div>
+        <div id="hotkeyStatus">Hotkeys Nonaktif</div>
+        <div class="row" id="resetRow" style="display: none;">
+          <button id="resetView" class="reset" onclick="resetView()">Kembali ke Tampilan Awal</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Panel Operator -->
+  <aside class="pane" id="operatorPanel">
+    <h3>Panel Operator</h3>
+    <div class="row">
+      <label>Judul</label>
+      <input id="inTitle" type="text" value="CERDAS CERMAT – LIVE SCOREBOARD" />
+    </div>
+    <div class="row">
+      <label>Benar</label>
+      <input id="ptCorrect" type="number" value="10" /><span class="mini">poin</span>
+    </div>
+    <div class="row">
+      <label>Salah</label>
+      <input id="ptWrong" type="number" value="-5" /><span class="mini">poin</span>
+    </div>
+    <div class="row">
+      <label>Bonus</label>
+      <input id="ptBonus" type="number" value="5" /><span class="mini">poin</span>
+    </div>
+    <div class="sep"></div>
+    <div id="teamForms"></div>
+    <div class="sep"></div>
+    <div class="row">
+      <button class="reset" onclick="applySettings()">Terapkan Pengaturan</button>
+      <button class="reset" onclick="restoreDefaults()">Pulihkan Tim</button>
+    </div>
+    <div class="row">
+      <button class="reset" onclick="addTeam()">Tambah Tim</button>
+      <button class="reset" onclick="removeTeam()">Hapus Tim Terakhir</button>
+    </div>
+    <div class="mini">
+      Tip: gunakan pintasan keyboard untuk operasional cepat saat live.
+    </div>
+    <div class="notice">
+      Pintasan: <b>1/2/3</b>=+Benar, <b>Shift+1/2/3</b>=Salah, <b>Alt+1/2/3</b>=Bonus, <b>P</b>=Mode Penonton, <b>F</b>=Fullscreen.
+    </div>
+  </aside>
+
+  <!-- Panel Penonton (Audience) -->
+  <aside class="pane" id="audiencePanel" style="display: none;">
+    <!-- Dapatkan Tim di mode Penonton -->
+    <section class="grid" id="teams-audience"></section>
+  </aside>
+
+  <!-- QuickDock (Dock control) -->
+  <div id="quickDock" class="dock" aria-hidden="true"></div>
+</div>
+    
+
+    <script>
+      const urlParams = new URLSearchParams(window.location.search);
+      const mode = urlParams.get("view");
+
+      const DEFAULT_TEAMS = [
+        { name: "Tim A", color: "#ef4444", score: 0 },
+        { name: "Tim B", color: "#60a5fa", score: 0 },
+        { name: "Tim C", color: "#10b981", score: 0 },
+      ];
+
+      let state = {
+        points: { correct: 10, wrong: -5, bonus: 5 },
+        teams: JSON.parse(JSON.stringify(DEFAULT_TEAMS)),
+        audience: false,
+      };
+
+      const elWrap = document.getElementById("wrap");
+      const elTeams = document.getElementById("teams");
+      const elEmpty = document.getElementById("emptyState");
+      const elTitle = document.getElementById("title");
+      const elInTitle = document.getElementById("inTitle");
+      const elPtCorrect = document.getElementById("ptCorrect");
+      const elPtWrong = document.getElementById("ptWrong");
+      const elPtBonus = document.getElementById("ptBonus");
+      const elTeamForms = document.getElementById("teamForms");
+
+
+      function safeTeams(t) {
+        if (!Array.isArray(t) || t.length === 0)
+          return JSON.parse(JSON.stringify(DEFAULT_TEAMS));
+        return t.map((x, i) => ({
+          name: String(x && x.name ? x.name : `Tim ${i + 1}`),
+          color: String(x && x.color ? x.color : "#60a5fa"),
+          score: Number((x && x.score) != null ? x.score : 0),
+        }));
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+      // Memastikan data dimuat dari localStorage
+      loadScore();
+
+      // Periksa apakah input 'inTitle' tersedia
+      const inTitleInput = document.getElementById("inTitle");
+      if (inTitleInput) {
+        inTitleInput.value = state.title || "CERDAS CERMAT – LIVE SCOREBOARD"; // Set the value of inTitle input field
+        inTitleInput.addEventListener("input", function() {
+          const title = inTitleInput.value;
+          state.title = title;  // Update state title
+          console.log("Title changed to:", title); // Debugging log
+          if (document.getElementById("title")) {
+            document.getElementById("title").textContent = title;  // Update judul di tampilan utama
+          }
+          save();  // Simpan perubahan ke localStorage
+        });
+      } else {
+        console.warn("Input element 'inTitle' not found.");
+      }
+    });
+
+    // Memuat data dari localStorage dan memperbarui state
+    function loadScore() {
+      const storeData = localStorage.getItem("cc_scoreboard_v2");
+      if (storeData) {
+        const data = JSON.parse(storeData);
+        state.teams = data.teams || state.teams;
+        state.title = data.title || "CERDAS CERMAT – LIVE SCOREBOARD"; // Inisialisasi title
+        console.log("Loaded title from localStorage:", state.title); // Debugging log
+        render();
+      } else {
+        console.log("No data found in localStorage, using default values.");
+      }
+    }
+
+    // Fungsi render untuk menampilkan elemen
+    function render() {
+  // Toggle kelas untuk mengatur styling via CSS (sudah ada rule .wrap.audience)
+  elWrap.classList.toggle("audience", !!state.audience);
+
+  // Judul
+  if (elTitle) {
+    elTitle.textContent = state.title || "CERDAS CERMAT – LIVE SCOREBOARD";
+  }
+
+  // Grid tim: selalu render ke #teams (satu wadah untuk dua mode)
+  elTeams.innerHTML = "";
+  const cols = Math.max(1, Math.min(4, state.teams.length));
+  elTeams.style.display = "grid";
+  elTeams.style.gap = "16px";
+  elTeams.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+  state.teams.forEach((t, idx) => {
+    const card = document.createElement("div");
+    card.className = "team";
+    card.id = "team-" + idx;
+
+    if (state.audience) {
+      // MODE PENONTON: tanpa tombol kontrol
+      card.innerHTML = `
+        <h2 style="color:${t.color}">${t.name}</h2>
+        <div class="score" id="score-${idx}">${t.score}</div>
+      `;
+    } else {
+      // MODE OPERATOR: ada tombol kontrol
+      card.innerHTML = `
+        <h2 style="color:${t.color}">${t.name}</h2>
+        <div class="score" id="score-${idx}">${t.score}</div>
+        <div class="controls">
+          <button class="plus" onclick="add(${idx}, ${state.points.correct})">+${state.points.correct}</button>
+          <button class="minus" onclick="add(${idx}, ${state.points.wrong})">${state.points.wrong}</button>
+          <button class="bonus" onclick="add(${idx}, ${state.points.bonus})">+${state.points.bonus}</button>
+        </div>
+      `;
+    }
+
+    elTeams.appendChild(card);
+  });
+
+  // Form tim di panel operator (akan otomatis tersembunyi di mode penonton karena CSS .wrap.audience .pane {display:none})
+  elTeamForms.innerHTML = "";
+  state.teams.forEach((t, idx) => {
+    const frm = document.createElement("div");
+    frm.className = "row";
+    frm.innerHTML = `
+      <label>Tim ${idx + 1}</label>
+      <input type="text" value="${t.name}" oninput="renameTeam(${idx}, this.value)" />
+      <input type="color" value="${t.color}" title="Warna tim" onchange="recolorTeam(${idx}, this.value)" style="width:48px;height:38px;padding:0;border:none;background:transparent" />
+      <button class="reset" onclick="setScore(${idx},0)">Reset</button>
+    `;
+    elTeamForms.appendChild(frm);
+  });
+
+  // Tampilkan tombol "Kembali ke Tampilan Awal" hanya di mode penonton
+  const resetRow = document.getElementById("resetRow");
+  if (resetRow) {
+    resetRow.style.display = state.audience ? "block" : "none";
+  }
+
+  fixInputHandling();
+}
+
+
+// Fungsi untuk menangani masalah input kursor yang hilang
+function fixInputHandling() {
+  const inputFields = document.querySelectorAll('input[type="text"]');
+
+  inputFields.forEach(input => {
+    // Fokuskan input dan pastikan kursor di akhir saat fokus
+    input.addEventListener('focus', function() {
+      this.selectionStart = this.selectionEnd = this.value.length; // Letakkan kursor di akhir
+    });
+
+    // Tambahkan event listener input untuk memastikan kursor tetap di akhir
+    input.addEventListener('input', function() {
+      this.setSelectionRange(this.value.length, this.value.length); // Letakkan kursor di akhir setelah input
+    });
+  });
+}
+
+// Fungsi untuk mengaktifkan kembali tampilan awal (operator mode)
+function resetView() {
+  state.audience = false;  // Beralih ke mode operator
+  render();  // Render ulang tampilan
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  render();  // Pastikan render dijalankan setelah DOM siap
+});
+
+
+    // Function to save the state to localStorage
+    function save() {
+      try {
+        localStorage.setItem("cc_scoreboard_v2", JSON.stringify(state));
+        console.log("State saved to localStorage"); // Debugging log
+      } catch (e) {
+        console.warn("Failed to save:", e);
+      }
+    }
+
+      function updateScore(idx, newScore) {
+        state.teams[idx].score = newScore;
+        localStorage.setItem("cc_scoreboard_v2", JSON.stringify(state));
+        render();
+      }
+
+      function add(idx, delta) {
+        if (!state.teams[idx]) return;
+        state.teams[idx].score += delta;
+        const sc = document.getElementById("score-" + idx);
+        if (sc) {
+          sc.textContent = state.teams[idx].score;
+        }
+        flashCard(idx);
+        updateScore(idx, state.teams[idx].score);
+      }
+
+      function setScore(idx, val) {
+        if (!state.teams[idx]) return;
+        state.teams[idx].score = val;
+        const sc = document.getElementById("score-" + idx);
+        if (sc) {
+          sc.textContent = val;
+        }
+        flashCard(idx);
+        save();
+      }
+
+      // Function to change team name
+      function renameTeam(idx, name) {
+        if (!state.teams[idx]) return;
+        state.teams[idx].name = name;
+        render();
+        save();
+      }
+
+      // Change team color
+      function recolorTeam(idx, color) {
+        if (!state.teams[idx]) return;
+        state.teams[idx].color = color;
+        render();
+        save();
+      }
+
+      // Apply settings for correct/wrong/bonus points
+      function applySettings() {
+        state.points.correct = parseInt(elPtCorrect.value || "10", 10);
+        state.points.wrong = parseInt(elPtWrong.value || "-5", 10);
+        state.points.bonus = parseInt(elPtBonus.value || "5", 10);
+        render();
+        save();
+      }
+
+      // Reset all scores to 0
+      function resetAll() {
+        state.teams.forEach((t) => (t.score = 0));
+        render();
+        save();
+      }
+
+      // Fullscreen toggle
+      function toggleFullscreen() {
+        const el = document.documentElement;
+        if (!document.fullscreenElement) {
+          el.requestFullscreen && el.requestFullscreen();
+        } else {
+          document.exitFullscreen && document.exitFullscreen();
+        }
+      }
+
+      // Toggle between audience and operator mode
+      function toggleAudience() {
+        state.audience = !state.audience;
+        save();
+        render();
+      }
+
+      // Flash card effect
+      function flashCard(idx) {
+        const card = document.getElementById("team-" + idx);
+        if (!card) return;
+        card.classList.remove("flash");
+        void card.offsetWidth;
+        card.classList.add("flash");
+      }
+
+      // Restore the default teams
+      function restoreDefaults() {
+        state.teams = JSON.parse(JSON.stringify(DEFAULT_TEAMS));
+        render();
+        save();
+      }
+
+      let hotkeysActive = localStorage.getItem('hotkeysActive') === 'true';  // Memeriksa status hotkeys di localStorage
+
+// Fungsi untuk memperbarui status hotkeys
+function showHotkeyStatus() {
+  const statusElement = document.getElementById("hotkeyStatus");
+  const toggleButton = document.getElementById("toggleHotkeys");
+  
+  if (hotkeysActive) {
+    statusElement.textContent = "Hotkeys Aktif!";
+    statusElement.style.color = "green";
+    toggleButton.textContent = "Nonaktifkan Hotkeys";
+  } else {
+    statusElement.textContent = "Hotkeys Nonaktif.";
+    statusElement.style.color = "red";
+    toggleButton.textContent = "Aktifkan Hotkeys";
+  }
+}
+
+// Fungsi untuk mengaktifkan atau menonaktifkan hotkeys
+document.getElementById("toggleHotkeys").addEventListener("click", function() {
+  hotkeysActive = !hotkeysActive;  // Toggle status hotkey
+  
+  // Simpan status hotkeys di localStorage
+  localStorage.setItem('hotkeysActive', hotkeysActive);
+
+  // Tampilkan status terbaru
+  showHotkeyStatus();
+
+  // Tampilkan alert jika hotkeys diaktifkan
+  if (hotkeysActive) {
+    alert("Hotkeys telah diaktifkan! Tekan 1, 2, 3 untuk menambah skor, Shift+1/2/3 untuk mengurangi, dan Alt+1/2/3 untuk bonus.");
+  } else {
+    alert("Hotkeys telah dinonaktifkan.");
+  }
+});
+
+// Panggil untuk mengatur status awal hotkeys
+showHotkeyStatus();
+
+      // Event listener untuk keyboard shortcuts
+document.addEventListener("keydown", (e) => {
+  if (!hotkeysActive) return;  // Hanya lanjutkan jika hotkeys aktif
+
+  const key = e.key;
+  console.log(`Key pressed: ${key}`); // Debugging log untuk semua tombol yang ditekan
+
+  if (["1", "2", "3"].includes(key)) {
+    e.preventDefault();  // Cegah aksi default
+    const idx = parseInt(key, 10) - 1; // Tentukan tim yang dipilih berdasarkan 1/2/3
+    if (e.ctrlKey) {
+      add(idx, state.points.wrong); // Kurangi skor jika Ctrl ditekan
+    } else if (e.altKey) {
+      add(idx, state.points.bonus); // Tambah bonus jika Alt ditekan
+    } else {
+      add(idx, state.points.correct); // Tambah skor jika tidak ada tombol modifier
+    }
+  } else if (key === "p" || key === "P") {
+    e.preventDefault();
+    toggleAudience();  // Ubah mode tampilan penonton
+  } else if (key === "f" || key === "F") {
+    e.preventDefault();
+    toggleFullscreen();  // Aktifkan fullscreen
+  } else if (key === "o" || key === "O") {
+    e.preventDefault();
+    toggleDock();  // Tampilkan atau sembunyikan panel kontrol
+  }
+});
+
+      // Add a team to the game
+      function addTeam() {
+        const nextNumber = state.teams.length + 1;
+        state.teams.push({
+          name: `Tim ${nextNumber}`,
+          color: "#93c5fd",
+          score: 0,
+        });
+        render();
+        save();
+      }
+
+      // Remove the last team
+      function removeTeam() {
+        if (state.teams.length > 1) {
+          state.teams.pop();
+          render();
+          save();
+        }
+      }
+
+      // Save the state to localStorage
+      function save() {
+        try {
+          localStorage.setItem("cc_scoreboard_v2", JSON.stringify(state));
+        } catch (e) {
+          console.warn("Failed to save:", e);
+        }
+      }
+
+      // Load the saved state from localStorage
+      function load() {
+        try {
+          const raw = localStorage.getItem("cc_scoreboard_v2");
+          if (!raw) {
+            return;
+          }
+          const data = JSON.parse(raw);
+          if (data && data.points) {
+            state.points = {
+              correct: Number(
+                data.points.correct != null ? data.points.correct : 10
+              ),
+              wrong: Number(data.points.wrong != null ? data.points.wrong : -5),
+              bonus: Number(data.points.bonus != null ? data.points.bonus : 5),
+            };
+          }
+          state.teams = safeTeams(data && data.teams);
+          state.audience = !!(data && data.audience);
+        } catch (e) {
+          console.warn("Data is corrupted, using default.", e);
+          state.teams = JSON.parse(JSON.stringify(DEFAULT_TEAMS));
+        }
+      }
+
+      // Dock control (Quick buttons for score changes)
+      const dock = document.getElementById("quickDock");
+      let dockVisible = false;
+
+      function renderDock() {
+        if (!dock) return;
+        dock.innerHTML = "";
+        state.teams.forEach((t, idx) => {
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex";
+          wrap.style.gap = "6px";
+          wrap.style.alignItems = "center";
+          const name = document.createElement("span");
+          name.textContent = t.name;
+          name.style.marginRight = "4px";
+          name.style.opacity = "0.9";
+          wrap.appendChild(name);
+
+          const b1 = document.createElement("button");
+          b1.className = "plus";
+          b1.textContent = `+${state.points.correct}`;
+          b1.onclick = () => add(idx, state.points.correct);
+          const b2 = document.createElement("button");
+          b2.className = "minus";
+          b2.textContent = `${state.points.wrong}`;
+          b2.onclick = () => add(idx, state.points.wrong);
+          const b3 = document.createElement("button");
+          b3.className = "bonus";
+          b3.textContent = `+${state.points.bonus}`;
+          b3.onclick = () => add(idx, state.points.bonus);
+          wrap.append(b1, b2, b3);
+          dock.appendChild(wrap);
+        });
+      }
+
+      function toggleDock() {
+        dockVisible = !dockVisible;
+        if (dockVisible) {
+          renderDock();
+          dock.classList.add("show");
+        } else {
+          dock.classList.remove("show");
+        }
+      }
+
+      load();
+      render();
+      renderDock();
+      if (state.audience) {
+        dockVisible = true;
+        dock.classList.add("show");
+      }
+
+    </script>
+  </body>
+</html>
